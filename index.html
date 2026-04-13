@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html xmlns='http://www.w3.org/1999/xhtml' lang='' xml:lang=''>
-<base href="https://cdn.jsdelivr.net/gh/mintypy/lost-oliver@latest/" />
 <head>
 	<meta charset='utf-8' />
 	<meta name='viewport' content='width=device-width, user-scalable=no' />
 	<title>Lost Oliver</title>
+	<base href="https://cdn.jsdelivr.net/gh/mintypy/lost-oliver@latest/" />
 	<style type='text/css'>
 
 		body {
@@ -35,10 +35,6 @@
 			box-shadow: 0 0 1px 1px #2f2d35;
 		}
 
-
-		/* Status display
-		 * ============== */
-
 		#status {
 			position: absolute;
 			left: 0;
@@ -50,7 +46,6 @@
 			align-items: center;
 			flex-direction: column;
 			gap: 12px;
-			/* don't consume click events - make children visible explicitly */
 			visibility: hidden;
 		}
 
@@ -111,10 +106,8 @@
 			line-height: 1.3;
 			visibility: visible;
 			padding: 4px 6px;
-			visibility: visible;
 		}
 
-		/* Part download progress bars */
 		#parts-container {
 			visibility: visible;
 			display: none;
@@ -173,9 +166,8 @@
 			background-color: #dfdfdf;
 		}
 	</style>
-<link id='-gd-engine-icon' rel='icon' type='image/png' href='LostOliver.icon.png' />
-<link rel='apple-touch-icon' href='LostOliver.apple-touch-icon.png'/>
-
+	<link id='-gd-engine-icon' rel='icon' type='image/png' href='LostOliver.icon.png' />
+	<link rel='apple-touch-icon' href='LostOliver.apple-touch-icon.png'/>
 </head>
 <body>
 	<canvas id='canvas'>
@@ -185,9 +177,8 @@
 	<div id='status'>
 		<div id='parts-container'>
 			<div id='parts-label'>Downloading game data...</div>
-			<!-- Part rows injected by JS -->
 		</div>
-		<div id='status-progress' style='display: none;' oncontextmenu='event.preventDefault();'><div id ='status-progress-inner'></div></div>
+		<div id='status-progress' style='display: none;' oncontextmenu='event.preventDefault();'><div id='status-progress-inner'></div></div>
 		<div id='status-indeterminate' style='display: none;' oncontextmenu='event.preventDefault();'>
 			<div></div>
 			<div></div>
@@ -208,7 +199,6 @@
 		var engine = new Engine(GODOT_CONFIG);
 
 		const PCK_URL = 'LostOliver.pck';
-		const PCK_TOTAL_SIZE = 151332608; // bytes
 		const NUM_PARTS = 8;
 
 		(function() {
@@ -279,7 +269,7 @@
 					statusNotice.appendChild(document.createTextNode(line));
 					statusNotice.appendChild(document.createElement('br'));
 				});
-			};
+			}
 
 			function displayFailureNotice(err) {
 				var msg = err.message || err;
@@ -287,9 +277,8 @@
 				setStatusNotice(msg);
 				setStatusMode('notice');
 				initializing = false;
-			};
+			}
 
-			// Build the per-part UI rows
 			var partBars = [];
 			for (var p = 0; p < NUM_PARTS; p++) {
 				var row = document.createElement('div');
@@ -312,15 +301,11 @@
 				partBars.push(inner);
 			}
 
-			/**
-			 * Fetch a byte range of the .pck file.
-			 * Returns a Promise<Uint8Array> and calls onProgress(loaded, total) during download.
-			 */
-			function fetchPart(start, end, partIndex, onProgress) {
+			function fetchPart(partIndex, onProgress) {
 				return new Promise(function(resolve, reject) {
+					var url = PCK_URL + '.part' + (partIndex + 1);
 					var xhr = new XMLHttpRequest();
-					xhr.open('GET', PCK_URL, true);
-					xhr.setRequestHeader('Range', 'bytes=' + start + '-' + end);
+					xhr.open('GET', url, true);
 					xhr.responseType = 'arraybuffer';
 
 					xhr.onprogress = function(e) {
@@ -338,70 +323,38 @@
 					};
 
 					xhr.onerror = function() {
-						// Fallback: if Range requests aren't supported, fetch the whole file on part 0
-						if (partIndex === 0) {
-							console.warn('Range request failed, falling back to full download on part 0.');
-							var fallback = new XMLHttpRequest();
-							fallback.open('GET', PCK_URL, true);
-							fallback.responseType = 'arraybuffer';
-							fallback.onprogress = function(e) {
-								if (e.lengthComputable) onProgress(e.loaded, e.total);
-							};
-							fallback.onload = function() {
-								if (fallback.status === 200) {
-									resolve(new Uint8Array(fallback.response));
-								} else {
-									reject(new Error('Fallback download failed: ' + fallback.status));
-								}
-							};
-							fallback.onerror = function() { reject(new Error('Network error during fallback download')); };
-							fallback.send();
-						} else {
-							reject(new Error('Network error on part ' + (partIndex + 1)));
-						}
+						reject(new Error('Network error on part ' + (partIndex + 1)));
 					};
 
 					xhr.send();
 				});
 			}
 
-			/**
-			 * Download the .pck in NUM_PARTS parallel Range requests,
-			 * show per-part progress bars, combine, and return a Blob URL.
-			 */
 			function downloadPckInParts() {
 				return new Promise(function(resolve, reject) {
 					setStatusMode('parts');
 
-					var partSize = Math.ceil(PCK_TOTAL_SIZE / NUM_PARTS);
 					var promises = [];
 					var partLoaded = new Array(NUM_PARTS).fill(0);
 					var partTotal = new Array(NUM_PARTS).fill(0);
 
 					for (var i = 0; i < NUM_PARTS; i++) {
 						(function(idx) {
-							var start = idx * partSize;
-							var end = Math.min(start + partSize - 1, PCK_TOTAL_SIZE - 1);
-							partTotal[idx] = end - start + 1;
-
-							var promise = fetchPart(start, end, idx, function(loaded, total) {
+							var promise = fetchPart(idx, function(loaded, total) {
 								partLoaded[idx] = loaded;
 								if (total > 0) partTotal[idx] = total;
 
-								// Update this part's bar
 								var pct = (partTotal[idx] > 0) ? (partLoaded[idx] / partTotal[idx] * 100) : 0;
 								partBars[idx].style.width = pct + '%';
 								if (pct >= 100) {
 									partBars[idx].classList.add('done');
 								}
 							});
-
 							promises.push(promise);
 						})(i);
 					}
 
 					Promise.all(promises).then(function(parts) {
-						// Combine all parts into one contiguous Uint8Array
 						var totalBytes = parts.reduce(function(sum, p) { return sum + p.byteLength; }, 0);
 						var combined = new Uint8Array(totalBytes);
 						var offset = 0;
@@ -410,37 +363,36 @@
 							offset += part.byteLength;
 						});
 
-						// Wrap as a Blob and create an object URL for the engine to use
 						var blob = new Blob([combined], { type: 'application/octet-stream' });
-						var url = URL.createObjectURL(blob);
-						resolve({ url: url, size: totalBytes });
+						var blobUrl = URL.createObjectURL(blob);
+						resolve({ url: blobUrl, size: totalBytes });
 					}).catch(reject);
 				});
+			}
+
+			function installFetchInterceptor(blobUrl) {
+				var _origFetch = window.fetch.bind(window);
+				window.fetch = function(resource, init) {
+					var url = (typeof resource === 'string') ? resource : (resource && resource.url ? resource.url : String(resource));
+					if (url.indexOf('LostOliver.pck') !== -1) {
+						return _origFetch(blobUrl, init);
+					}
+					return _origFetch(resource, init);
+				};
 			}
 
 			if (!Engine.isWebGLAvailable()) {
 				displayFailureNotice('WebGL not available');
 			} else {
 				downloadPckInParts().then(function(pck) {
-					console.log('PCK assembled: ' + pck.size + ' bytes');
+					installFetchInterceptor(pck.url);
 
-					// Override the engine config to use our assembled blob URL instead of the original file
-					var cfg = Object.assign({}, GODOT_CONFIG);
-					cfg.fileSizes = Object.assign({}, GODOT_CONFIG.fileSizes);
-					// Replace the pck URL the engine will fetch by pre-loading it into the engine's
-					// preload list before startGame is called.
-					// We pass it via the preloadedFiles mechanism supported by Godot's JS engine wrapper.
-					cfg.preloadedFiles = [
-						{ path: 'LostOliver.pck', buffer: pck.url }
-					];
-
-					// Switch to indeterminate while the wasm loads
 					setStatusMode('indeterminate');
 
 					engine.startGame({
-						'onProgress': function (current, total) {
+						'onProgress': function(current, total) {
 							if (total > 0) {
-								statusProgressInner.style.width = current/total * 100 + '%';
+								statusProgressInner.style.width = current / total * 100 + '%';
 								setStatusMode('progress');
 								if (current === total) {
 									setTimeout(() => {
@@ -451,18 +403,10 @@
 								setStatusMode('indeterminate');
 							}
 						},
-						// Intercept the engine's own fetch for the .pck and serve our blob instead
-						'fetchFunc': function(url, init) {
-							if (url.endsWith('LostOliver.pck') || url.indexOf('LostOliver.pck') !== -1) {
-								console.log('Serving pre-assembled PCK blob for:', url);
-								return fetch(pck.url, init);
-							}
-							return fetch(url, init);
-						},
 					}).then(() => {
 						setStatusMode('hidden');
 						initializing = false;
-						URL.revokeObjectURL(pck.url); // free memory
+						URL.revokeObjectURL(pck.url);
 					}, displayFailureNotice);
 
 				}).catch(displayFailureNotice);
