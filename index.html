@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html xmlns='http://www.w3.org/1999/xhtml' lang='' xml:lang=''>
+<head>
+	<meta charset='utf-8' />
+	<meta name='viewport' content='width=device-width, user-scalable=no' />
+	<title>Lost Oliver</title>
+	<base href="https://cdn.jsdelivr.net/gh/mintypy/agafabh@latest/" />
+	<style type='text/css'>
+
+		body {
+			touch-action: none;
+			margin: 0;
+			border: 0 none;
+			padding: 0;
+			text-align: center;
+			background-color: black;
+		}
+
+		#canvas {
+			display: block;
+			margin: 0;
+			color: white;
+		}
+
+		#canvas:focus {
+			outline: none;
+		}
+
+		.godot {
+			font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+			color: #e0e0e0;
+			background-color: #3b3943;
+			background-image: linear-gradient(to bottom, #403e48, #35333c);
+			border: 1px solid #45434e;
+			box-shadow: 0 0 1px 1px #2f2d35;
+		}
+
+
+		/* Status display
+		 * ============== */
+
+		#status {
+			position: absolute;
+			left: 0;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			flex-direction: column;
+			gap: 12px;
+			/* don't consume click events - make children visible explicitly */
+			visibility: hidden;
+		}
+
+		#status-progress {
+			width: 366px;
+			height: 7px;
+			background-color: #38363A;
+			border: 1px solid #444246;
+			padding: 1px;
+			box-shadow: 0 0 2px 1px #1B1C22;
+			border-radius: 2px;
+			visibility: visible;
+		}
+
+		@media only screen and (orientation:portrait) {
+			#status-progress {
+				width: 61.8%;
+			}
+		}
+
+		#status-progress-inner {
+			height: 100%;
+			width: 0;
+			box-sizing: border-box;
+			transition: width 0.5s linear;
+			background-color: #202020;
+			border: 1px solid #222223;
+			box-shadow: 0 0 1px 1px #27282E;
+			border-radius: 3px;
+		}
+
+		#status-indeterminate {
+			visibility: visible;
+			position: relative;
+		}
+
+		#status-indeterminate > div {
+			width: 4.5px;
+			height: 0;
+			border-style: solid;
+			border-width: 9px 3px 0 3px;
+			border-color: #2b2b2b transparent transparent transparent;
+			transform-origin: center 21px;
+			position: absolute;
+		}
+
+		#status-indeterminate > div:nth-child(1) { transform: rotate( 22.5deg); }
+		#status-indeterminate > div:nth-child(2) { transform: rotate( 67.5deg); }
+		#status-indeterminate > div:nth-child(3) { transform: rotate(112.5deg); }
+		#status-indeterminate > div:nth-child(4) { transform: rotate(157.5deg); }
+		#status-indeterminate > div:nth-child(5) { transform: rotate(202.5deg); }
+		#status-indeterminate > div:nth-child(6) { transform: rotate(247.5deg); }
+		#status-indeterminate > div:nth-child(7) { transform: rotate(292.5deg); }
+		#status-indeterminate > div:nth-child(8) { transform: rotate(337.5deg); }
+
+		#status-notice {
+			margin: 0 100px;
+			line-height: 1.3;
+			visibility: visible;
+			padding: 4px 6px;
+			visibility: visible;
+		}
+
+		/* Part download progress bars */
+		#parts-container {
+			visibility: visible;
+			display: none;
+			flex-direction: column;
+			gap: 4px;
+			width: 366px;
+		}
+
+		@media only screen and (orientation:portrait) {
+			#parts-container {
+				width: 61.8%;
+			}
+		}
+
+		#parts-label {
+			visibility: visible;
+			color: #a0a0a0;
+			font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+			font-size: 11px;
+			text-align: left;
+			margin-bottom: 2px;
+		}
+
+		.part-row {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.part-label {
+			color: #707070;
+			font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+			font-size: 10px;
+			width: 38px;
+			text-align: right;
+			flex-shrink: 0;
+		}
+
+		.part-bar-bg {
+			flex: 1;
+			height: 4px;
+			background-color: #2a2a2a;
+			border-radius: 2px;
+			overflow: hidden;
+		}
+
+		.part-bar-inner {
+			height: 100%;
+			width: 0%;
+			background-color: #505050;
+			border-radius: 2px;
+			transition: width 0.2s linear, background-color 0.3s;
+		}
+
+		.part-bar-inner.done {
+			background-color: #dfdfdf;
+		}
+	</style>
+<link id='-gd-engine-icon' rel='icon' type='image/png' href='LostOliver.icon.png' />
+<link rel='apple-touch-icon' href='LostOliver.apple-touch-icon.png'/>
+
+</head>
+<body>
+	<canvas id='canvas'>
+		HTML5 canvas appears to be unsupported in the current browser.<br />
+		Please try updating or use a different browser.
+	</canvas>
+	<div id='status'>
+		<div id='parts-container'>
+			<div id='parts-label'>Downloading game data...</div>
+			<!-- Part rows injected by JS -->
+		</div>
+		<div id='status-progress' style='display: none;' oncontextmenu='event.preventDefault();'><div id ='status-progress-inner'></div></div>
+		<div id='status-indeterminate' style='display: none;' oncontextmenu='event.preventDefault();'>
+			<div></div>
+			<div></div>
+			<div></div>
+			<div></div>
+			<div></div>
+			<div></div>
+			<div></div>
+			<div></div>
+		</div>
+		<div id='status-notice' class='godot' style='display: none;'></div>
+	</div>
+
+	<script type='text/javascript' src='LostOliver.js'></script>
+	<script type='text/javascript'>//<![CDATA[
+
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"executable":"LostOliver","experimentalVK":false,"fileSizes":{"LostOliver.pck":151332608,"LostOliver.wasm":17503191},"focusCanvas":true,"gdnativeLibs":[]};
+		var engine = new Engine(GODOT_CONFIG);
+
+		const PCK_URL = 'LostOliver.pck';
+		const PCK_TOTAL_SIZE = 151332608; // bytes
+		const NUM_PARTS = 8;
+
+		(function() {
+			const INDETERMINATE_STATUS_STEP_MS = 100;
+			var statusProgress = document.getElementById('status-progress');
+			var statusProgressInner = document.getElementById('status-progress-inner');
+			var statusIndeterminate = document.getElementById('status-indeterminate');
+			var statusNotice = document.getElementById('status-notice');
+			var partsContainer = document.getElementById('parts-container');
+
+			var initializing = true;
+			var statusMode = 'hidden';
+
+			var animationCallbacks = [];
+			function animate(time) {
+				animationCallbacks.forEach(callback => callback(time));
+				requestAnimationFrame(animate);
+			}
+			requestAnimationFrame(animate);
+
+			function setStatusMode(mode) {
+				if (statusMode === mode || !initializing)
+					return;
+				[statusProgress, statusIndeterminate, statusNotice, partsContainer].forEach(elem => {
+					elem.style.display = 'none';
+				});
+				animationCallbacks = animationCallbacks.filter(function(value) {
+					return (value != animateStatusIndeterminate);
+				});
+				switch (mode) {
+					case 'parts':
+						partsContainer.style.display = 'flex';
+						break;
+					case 'progress':
+						statusProgress.style.display = 'block';
+						break;
+					case 'indeterminate':
+						statusIndeterminate.style.display = 'block';
+						animationCallbacks.push(animateStatusIndeterminate);
+						break;
+					case 'notice':
+						statusNotice.style.display = 'block';
+						break;
+					case 'hidden':
+						break;
+					default:
+						throw new Error('Invalid status mode');
+				}
+				statusMode = mode;
+			}
+
+			function animateStatusIndeterminate(ms) {
+				var i = Math.floor(ms / INDETERMINATE_STATUS_STEP_MS % 8);
+				if (statusIndeterminate.children[i].style.borderTopColor == '') {
+					Array.prototype.slice.call(statusIndeterminate.children).forEach(child => {
+						child.style.borderTopColor = '';
+					});
+					statusIndeterminate.children[i].style.borderTopColor = '#dfdfdf';
+				}
+			}
+
+			function setStatusNotice(text) {
+				while (statusNotice.lastChild) {
+					statusNotice.removeChild(statusNotice.lastChild);
+				}
+				var lines = text.split('\n');
+				lines.forEach((line) => {
+					statusNotice.appendChild(document.createTextNode(line));
+					statusNotice.appendChild(document.createElement('br'));
+				});
+			};
+
+			function displayFailureNotice(err) {
+				var msg = err.message || err;
+				console.error(msg);
+				setStatusNotice(msg);
+				setStatusMode('notice');
+				initializing = false;
+			};
+
+			// Build the per-part UI rows
+			var partBars = [];
+			for (var p = 0; p < NUM_PARTS; p++) {
+				var row = document.createElement('div');
+				row.className = 'part-row';
+
+				var lbl = document.createElement('div');
+				lbl.className = 'part-label';
+				lbl.textContent = 'Part ' + (p + 1);
+
+				var bg = document.createElement('div');
+				bg.className = 'part-bar-bg';
+
+				var inner = document.createElement('div');
+				inner.className = 'part-bar-inner';
+
+				bg.appendChild(inner);
+				row.appendChild(lbl);
+				row.appendChild(bg);
+				partsContainer.appendChild(row);
+				partBars.push(inner);
+			}
+
+			/**
+			 * Fetch a byte range of the .pck file.
+			 * Returns a Promise<Uint8Array> and calls onProgress(loaded, total) during download.
+			 */
+			function fetchPart(start, end, partIndex, onProgress) {
+				return new Promise(function(resolve, reject) {
+					var xhr = new XMLHttpRequest();
+					xhr.open('GET', PCK_URL, true);
+					xhr.setRequestHeader('Range', 'bytes=' + start + '-' + end);
+					xhr.responseType = 'arraybuffer';
+
+					xhr.onprogress = function(e) {
+						if (e.lengthComputable) {
+							onProgress(e.loaded, e.total);
+						}
+					};
+
+					xhr.onload = function() {
+						if (xhr.status === 200 || xhr.status === 206) {
+							resolve(new Uint8Array(xhr.response));
+						} else {
+							reject(new Error('Part ' + (partIndex + 1) + ' HTTP error: ' + xhr.status));
+						}
+					};
+
+					xhr.onerror = function() {
+						// Fallback: if Range requests aren't supported, fetch the whole file on part 0
+						if (partIndex === 0) {
+							console.warn('Range request failed, falling back to full download on part 0.');
+							var fallback = new XMLHttpRequest();
+							fallback.open('GET', PCK_URL, true);
+							fallback.responseType = 'arraybuffer';
+							fallback.onprogress = function(e) {
+								if (e.lengthComputable) onProgress(e.loaded, e.total);
+							};
+							fallback.onload = function() {
+								if (fallback.status === 200) {
+									resolve(new Uint8Array(fallback.response));
+								} else {
+									reject(new Error('Fallback download failed: ' + fallback.status));
+								}
+							};
+							fallback.onerror = function() { reject(new Error('Network error during fallback download')); };
+							fallback.send();
+						} else {
+							reject(new Error('Network error on part ' + (partIndex + 1)));
+						}
+					};
+
+					xhr.send();
+				});
+			}
+
+			/**
+			 * Download the .pck in NUM_PARTS parallel Range requests,
+			 * show per-part progress bars, combine, and return a Blob URL.
+			 */
+			function downloadPckInParts() {
+				return new Promise(function(resolve, reject) {
+					setStatusMode('parts');
+
+					var partSize = Math.ceil(PCK_TOTAL_SIZE / NUM_PARTS);
+					var promises = [];
+					var partLoaded = new Array(NUM_PARTS).fill(0);
+					var partTotal = new Array(NUM_PARTS).fill(0);
+
+					for (var i = 0; i < NUM_PARTS; i++) {
+						(function(idx) {
+							var start = idx * partSize;
+							var end = Math.min(start + partSize - 1, PCK_TOTAL_SIZE - 1);
+							partTotal[idx] = end - start + 1;
+
+							var promise = fetchPart(start, end, idx, function(loaded, total) {
+								partLoaded[idx] = loaded;
+								if (total > 0) partTotal[idx] = total;
+
+								// Update this part's bar
+								var pct = (partTotal[idx] > 0) ? (partLoaded[idx] / partTotal[idx] * 100) : 0;
+								partBars[idx].style.width = pct + '%';
+								if (pct >= 100) {
+									partBars[idx].classList.add('done');
+								}
+							});
+
+							promises.push(promise);
+						})(i);
+					}
+
+					Promise.all(promises).then(function(parts) {
+						// Combine all parts into one contiguous Uint8Array
+						var totalBytes = parts.reduce(function(sum, p) { return sum + p.byteLength; }, 0);
+						var combined = new Uint8Array(totalBytes);
+						var offset = 0;
+						parts.forEach(function(part) {
+							combined.set(part, offset);
+							offset += part.byteLength;
+						});
+
+						// Wrap as a Blob and create an object URL for the engine to use
+						var blob = new Blob([combined], { type: 'application/octet-stream' });
+						var url = URL.createObjectURL(blob);
+						resolve({ url: url, size: totalBytes });
+					}).catch(reject);
+				});
+			}
+
+			if (!Engine.isWebGLAvailable()) {
+				displayFailureNotice('WebGL not available');
+			} else {
+				downloadPckInParts().then(function(pck) {
+					console.log('PCK assembled: ' + pck.size + ' bytes');
+
+					// Override the engine config to use our assembled blob URL instead of the original file
+					var cfg = Object.assign({}, GODOT_CONFIG);
+					cfg.fileSizes = Object.assign({}, GODOT_CONFIG.fileSizes);
+					// Replace the pck URL the engine will fetch by pre-loading it into the engine's
+					// preload list before startGame is called.
+					// We pass it via the preloadedFiles mechanism supported by Godot's JS engine wrapper.
+					cfg.preloadedFiles = [
+						{ path: 'LostOliver.pck', buffer: pck.url }
+					];
+
+					// Switch to indeterminate while the wasm loads
+					setStatusMode('indeterminate');
+
+					engine.startGame({
+						'onProgress': function (current, total) {
+							if (total > 0) {
+								statusProgressInner.style.width = current/total * 100 + '%';
+								setStatusMode('progress');
+								if (current === total) {
+									setTimeout(() => {
+										setStatusMode('indeterminate');
+									}, 500);
+								}
+							} else {
+								setStatusMode('indeterminate');
+							}
+						},
+						// Intercept the engine's own fetch for the .pck and serve our blob instead
+						'fetchFunc': function(url, init) {
+							if (url.endsWith('LostOliver.pck') || url.indexOf('LostOliver.pck') !== -1) {
+								console.log('Serving pre-assembled PCK blob for:', url);
+								return fetch(pck.url, init);
+							}
+							return fetch(url, init);
+						},
+					}).then(() => {
+						setStatusMode('hidden');
+						initializing = false;
+						URL.revokeObjectURL(pck.url); // free memory
+					}, displayFailureNotice);
+
+				}).catch(displayFailureNotice);
+			}
+		})();
+	//]]></script>
+</body>
+</html>
